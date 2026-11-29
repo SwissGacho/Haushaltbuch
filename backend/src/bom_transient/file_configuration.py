@@ -32,7 +32,6 @@ class FileConfiguration(TransientBusinessObject):
     def __init__(self, cmdline_config: Optional[ConfigDict] = None, **kwargs) -> None:
         if self.__class__.singleton_instance is not None:
             return
-        self.__class__.singleton_instance = self
         LOG.debug(f"FileConfiguration.__init__(cmdline_config, {kwargs=})")
         if LOG.isEnabledFor(VERBOSE_DEBUG):
             for line in pprint.pformat(
@@ -43,6 +42,7 @@ class FileConfiguration(TransientBusinessObject):
         super().__init__(**kwargs)
         self.configuration = FileConfig.read_file_config_file() or {}
         self.file_path = str(FileConfig.file_config_file_path or "")
+        self.__class__.singleton_instance = self
 
     @property
     def display_name(self) -> str:
