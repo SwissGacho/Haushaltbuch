@@ -77,6 +77,14 @@ mock_attr_desc = [
         access_level=AttributeAccessLevel.AAL_READ_ONLY,
     ),
     AttributeDescription(
+        name="row_version",
+        data_type=int,
+        constraint=BOColumnConstraint.BOC_NOT_NULL | BOColumnConstraint.BOC_DEFAULT,
+        constraint_values={"semantic_role": BOSemanticRole.RAW, "default": 1},
+        attribute_type=AttributeType.ATYPE_INT,
+        access_level=AttributeAccessLevel.AAL_READ_ONLY,
+    ),
+    AttributeDescription(
         name="mock_attr1",
         data_type=str,
         constraint=BOColumnConstraint.BOC_NONE,
@@ -336,6 +344,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             "bo_name": None,
             "id": 1,
             "last_updated": None,
+            "row_version": None,
             "mock_attr1": "test attr 1",
             "mock_attr2": None,
             "mock_attr3": [],

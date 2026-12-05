@@ -80,7 +80,7 @@ class SQLiteColumnDefinition(SQLColumnDefinition):
         BOColumnConstraint.BOC_PK: "PRIMARY KEY",
         BOColumnConstraint.BOC_PK_INC: "PRIMARY KEY AUTOINCREMENT",
         BOColumnConstraint.BOC_FK: "REFERENCES {relation}",
-        BOColumnConstraint.BOC_DEFAULT: "DEFAULT",
+        BOColumnConstraint.BOC_DEFAULT: "DEFAULT {default}",
         BOColumnConstraint.BOC_DEFAULT_CURR: "DEFAULT CURRENT_TIMESTAMP",
         BOColumnConstraint.BOC_ON_UPDATE_CURR: "",
         # BOColumnFlag.BOC_INC: "not available ! @%?°",

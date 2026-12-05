@@ -36,6 +36,7 @@ from business_objects.bo_descriptors import (
     _PersistentAttr,
     BOStr,
     BOId,
+    BOInt,
     BODatetime,
 )
 from business_objects.bo_semantic_role import BOSemanticRole
@@ -55,6 +56,11 @@ class BOBase(BOBaseBase):
     last_updated = BODatetime(
         BOColumnConstraint.BOC_DEFAULT_CURR | BOColumnConstraint.BOC_ON_UPDATE_CURR,
         access_level=AttributeAccessLevel.AAL_READ_ONLY,
+    )
+    row_version = BOInt(
+        BOColumnConstraint.BOC_NOT_NULL | BOColumnConstraint.BOC_DEFAULT,
+        access_level=AttributeAccessLevel.AAL_READ_ONLY,
+        default=1,
     )
     _table = None
     _attributes: dict[str, list[AttributeDescription]] = {}
