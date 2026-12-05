@@ -273,6 +273,7 @@ class WSConnection(WSConnectionBase):
         if self._token != message.token:
             self.conn_logger.warning(f"Received invalid token.")
             await self.abort_connection(reason="Invalid Token", token=message.token)
+            raise RuntimeError("Abort connection failed")
         if check_ses_token:
             # Check if the session token is valid for this connection
             if not self._session:
