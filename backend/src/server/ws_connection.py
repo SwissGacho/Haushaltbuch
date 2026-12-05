@@ -303,6 +303,8 @@ class WSConnection(WSConnectionBase):
 
             try:
                 await self.send_message(response)
+            except core.exceptions.WSConnectionClosed:
+                raise
             except Exception:
                 self.conn_logger.exception("Error sending failure response.")
             await self.abort_connection(

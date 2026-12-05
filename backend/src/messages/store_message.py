@@ -63,22 +63,7 @@ class StoreMessage(Message):
                     f"for business object '{bo_type.__name__}'"
                 )
 
-        tries = 0
-        while tries < STORE_RETRY_COUNT:
-            try:
-                await affected_bo.store(connection.session if connection else None)
-                break
-            except Exception as e:
-                tries += 1
-                if tries >= STORE_RETRY_COUNT:
-                    raise
-                LOG.warning(
-                    f"StoreMessage.handle_message: Retry {tries}/{STORE_RETRY_COUNT} for business object '{bo_type.__name__}' due to error: {e}"
-                )
-        else:
-            raise RuntimeError(
-                f"StoreMessage.handle_message: Failed to store business object '{bo_type.__name__}' after {STORE_RETRY_COUNT} attempts"
-            )
+        await affected_bo.store(connection.session if connection else None)
 
         # Send a response message back to the frontend with the new id of the stored business object
         response_message = ObjectMessage(
