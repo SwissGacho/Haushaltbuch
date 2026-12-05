@@ -209,6 +209,25 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bo_instance.id, 1)
         self.assertIn(1, [instance.id for instance in MockBO1._loaded_instances])
 
+    def test_101_equality_for_shared_id(self):
+        bo_instance_1 = MockBO1()
+        bo_instance_1_clone = bo_instance_1
+        bo_instance_1._assign_id(123)
+        bo_instance_2 = MockBO1(bo_id=123)
+        bo_instance_3 = MockBO1(bo_id=999)
+
+        self.assertIs(bo_instance_1, bo_instance_1_clone)
+        self.assertEqual(bo_instance_1, bo_instance_1_clone)
+
+        self.assertIsNot(bo_instance_1, bo_instance_2)
+        self.assertEqual(bo_instance_1, bo_instance_2)
+        self.assertEqual(hash(bo_instance_1), hash(bo_instance_2))
+
+        self.assertNotEqual(bo_instance_1, bo_instance_3)
+        self.assertNotEqual(bo_instance_2, bo_instance_3)
+        self.assertNotEqual(hash(bo_instance_1), hash(bo_instance_3))
+        self.assertNotEqual(hash(bo_instance_2), hash(bo_instance_3))
+
     def test_102_add_attribute(self):
         class MockBO102(BOBase):
             pass
