@@ -50,7 +50,9 @@ class StoreMessage(Message):
         if not isinstance(payload, dict):
             raise ValueError("Payload of an ObjectMessage must be a JSON object")
         for key, value in payload.items():
-            if key in ("id", "bo_name", "last_updated"):
+            if key == "row_version" and affected_bo.id is not None:
+                affected_bo.row_version = value
+            elif key in ("id", "bo_name", "last_updated", "row_version"):
                 LOG.warning(
                     f"StoreMessage.handle_message: Ignoring read-only attribute '{key}' "
                     f"for business object '{bo_type.__name__}'"

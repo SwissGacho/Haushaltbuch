@@ -88,6 +88,12 @@ mock_attr_desc = [
         {"semantic_role": BOSemanticRole.RAW},
     ),
     MockAttrDesc(
+        "row_version",
+        int,
+        BOColumnConstraint.BOC_NOT_NULL | BOColumnConstraint.BOC_DEFAULT,
+        {"semantic_role": BOSemanticRole.RAW, "default": 1},
+    ),
+    MockAttrDesc(
         "mock_attr1",
         str,
         BOColumnConstraint.BOC_NONE,
@@ -300,58 +306,39 @@ class Test_100_Persistent_Business_Object_classmethods(
             mock_cols = [a for a in attributes if a in mock_bo2_as_dict]
             if "id" not in mock_cols:
                 mock_cols.append("id")
+            if "row_version" not in mock_cols:
+                mock_cols.append("row_version")
         else:
             mock_cols = attributes
 
+        def mock_row(row_id, row_version, relation_id, list_value):
+            values = {
+                "bo_name": "mockpersistentbo2",
+                "id": row_id,
+                "last_updated": "12341231 123456",
+                "row_version": row_version,
+                "mock_attr1": "mock_attr1",
+                "mock_attr2": MockPersistentBO1(bo_id=relation_id),
+                "mock_attr3": list_value,
+            }
+            return {key: values[key] for key in (mock_cols or values)}
+
         mock_fetch_result = [
-            {
-                a: (
-                    "mockpersistentbo2"
-                    if a == "bo_name"
-                    else (
-                        1
-                        if a == "id"
-                        else (
-                            MockPersistentBO1(bo_id=2)
-                            if a == "mock_attr2"
-                            else (
-                                [1, 11]
-                                if a == "mock_attr3"
-                                else "12341231 123456" if a == "last_updated" else a
-                            )
-                        )
-                    )
-                )
-                for a in (mock_cols if mock_cols else mock_bo2_as_dict)
-            },
-            {
-                a: (
-                    "mockpersistentbo2"
-                    if a == "bo_name"
-                    else (
-                        9
-                        if a == "id"
-                        else (
-                            MockPersistentBO1(bo_id=8)
-                            if a == "mock_attr2"
-                            else (
-                                [99, 99]
-                                if a == "mock_attr3"
-                                else "12341231 123456" if a == "last_updated" else a
-                            )
-                        )
-                    )
-                )
-                for a in (mock_cols if mock_cols else mock_bo2_as_dict)
-            },
+            mock_row(1, 3, 2, [1, 11]),
+            mock_row(9, 4, 8, [99, 99]),
         ]
-        mock_result = [
-            # {a if a != "id" else "bo_id": v for a, v in r.items()}
-            MockPersistentBO2(
-                bo_id=r.get("id"), **{a: v for a, v in r.items() if a != "id"}
+        mock_result = []
+        for row in mock_fetch_result:
+            target = MockPersistentBO2(
+                bo_id=row.get("id"),
+                **{
+                    a: v
+                    for a, v in row.items()
+                    if a not in ("id", "row_version")
+                },
             )
-            for r in mock_fetch_result
-        ]
+            target.row_version = row.get("row_version")
+            mock_result.append(target)
         mock_cursor = Mock(name="mock_cursor")
         mock_cursor.fetchall = AsyncMock(return_value=mock_fetch_result)
         mock_sql = Mock(name="mock_sql")
@@ -437,6 +424,7 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
             "bo_name": "mock persistent bo 2",
             "id": 33,
             "last_updated": "1990-01-31 17:38",
+            "row_version": 2,
             "mock_attr1": "mick mack",
             "mock_attr2": None,
             "mock_attr3": ["a", "b", "c"],
@@ -806,8 +794,10 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(bo._data["mock_attr3"], ["a"])
 
-    async def _205_update_self(self, exception=False):
-        mock_rowcount = AsyncMock(name="rowcount", return_value=1)
+    async def _205_update_self(self, exception=False, rowcount=1):
+        self.mock_bo.row_version = 2
+        self.mock_bo._data.db_data["row_version"] = 2
+        mock_rowcount = AsyncMock(name="rowcount", return_value=rowcount)
         if not exception:
             self.mock_cursor.rowcount = mock_rowcount()
         mock_convert_from_db = AsyncMock(
@@ -837,6 +827,7 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
             patch(
                 "business_objects.persistent_business_object.ColumnName"
             ) as MockColumnName,
+            patch("business_objects.persistent_business_object.And") as MockAnd,
         ):
             # Mock returns
             MockValue.return_value = "mock_value"
@@ -862,6 +853,7 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
                 (a, self.mock_bo._data[a])
                 for a in self.mock_bo._data
                 if a not in ("bo_name", "id", "last_updated")
+                and a != "row_version"
                 and self.mock_bo._data[a] != self.mock_bo._data.db_data.get(a)
             ]
             mock_dt = Mock(name="mock_dt")
@@ -882,6 +874,11 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
                     await self.mock_bo.update_self(
                         transaction=self.mock_tx, session=session
                     )
+            elif rowcount == 0:
+                with self.assertRaises(RuntimeError):
+                    await self.mock_bo.update_self(
+                        transaction=self.mock_tx, session=session
+                    )
             else:
                 await self.mock_bo.update_self(
                     transaction=self.mock_tx, session=session
@@ -892,10 +889,24 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
             self.mock_sql.update.assert_called_once_with(MOCK_TAB2)
 
             self.assertEqual(MockValue.call_args_list[0], call(id))
-            MockColumnName.assert_called_once_with("id")
-            MockEq.assert_called_once_with("mock_column_name", "mock_value")
+            self.assertEqual(
+                MockValue.call_args_list[1],
+                call("row_version", 2),
+            )
+            self.assertEqual(
+                MockColumnName.call_args_list,
+                [call("id"), call("row_version")],
+            )
+            self.assertEqual(
+                MockEq.call_args_list,
+                [
+                    call("mock_column_name", "mock_value"),
+                    call("mock_column_name", "mock_value"),
+                ],
+            )
+            MockAnd.assert_called_once_with([MockEq(), MockEq()])
 
-            self.mock_sql.where.assert_called_once_with(MockEq())
+            self.mock_sql.where.assert_called_once_with(MockAnd())
             self.mock_bo.attribute_descriptions.assert_called_once_with()
             self.assertEqual(
                 PersistentBusinessObject.convert_from_db.await_count,  # type: ignore
@@ -905,11 +916,12 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 PersistentBusinessObject.convert_from_db.await_args_list, convert_args  # type: ignore
             )
-            self.assertEqual(self.mock_sql.assignment.call_count, len(new_vals) + 1)
-            self.assertEqual(MockValue.call_count, len(new_vals) + 2)
+            self.assertEqual(self.mock_sql.assignment.call_count, len(new_vals) + 2)
+            self.assertEqual(MockValue.call_count, len(new_vals) + 4)
             for v in new_vals:
                 MockValue.assert_any_call(v[0], v[1])
                 self.mock_sql.assignment.assert_any_call(v[0], MockValue())
+            MockValue.assert_any_call("row_version", 3)
             mock_datetime.now.assert_called_once_with()
             mock_dt.astimezone.assert_called_once_with(datetime.UTC)
             self.mock_sql.execute.assert_awaited_once_with()
@@ -949,12 +961,17 @@ class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
         self.mock_bo.last_updated = datetime.datetime(2031, 4, 25, 13, 45)
         await self._205_update_self()
 
+    async def test_205g_update_self_rejects_stale_version(self):
+        self.mock_bo = MockPersistentBO2(bo_id=55)
+        await self._205_update_self(rowcount=0)
+
     async def test_206_update_self_no_changed_values(self):
         """
         Test that when update_self is called with NO changed values,
         no UPDATE SQL is executed.
         """
         self.mock_bo = MockPersistentBO2(bo_id=55)
+        self.mock_bo.row_version = 2
         # Set the _db_data to match current _data so there are no changes
         self.mock_bo._data._db_data = dict(self.mock_bo._data._data)
 

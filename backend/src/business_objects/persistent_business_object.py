@@ -333,6 +333,8 @@ class PersistentBusinessObject(BOBase):
             ]
             if "id" not in cols:
                 cols.append("id")
+            if "row_version" not in cols:
+                cols.append("row_version")
             if "bo_name" not in cols and getattr(cls, "specialists", None):
                 cols.append("bo_name")
         else:
@@ -662,6 +664,11 @@ class PersistentBusinessObject(BOBase):
         assert self.id is not None, "id must not be None for update operation"
         if self._data is None:
             raise CannotStoreEmptyBO(f"Cannot update {self} as it has no data")
+        expected_row_version = self.row_version
+        if expected_row_version is None:
+            raise RuntimeError(
+                f"Cannot update {self} without a loaded row version"
+            )
         if LOG.isEnabledFor(VERBOSE_DEBUG):
             LOG.log(
                 VERBOSE_DEBUG,
@@ -673,7 +680,17 @@ class PersistentBusinessObject(BOBase):
         update = (
             SQL(connection=db_connection)
             .update(self.table)
-            .where(Eq(ColumnName("id"), Value(self.id)))
+            .where(
+                And(
+                    [
+                        Eq(ColumnName("id"), Value(self.id)),
+                        Eq(
+                            ColumnName("row_version"),
+                            Value("row_version", expected_row_version),
+                        ),
+                    ]
+                )
+            )
         )
         previous_values = await self._convert_db_data_from_db(
             db_conn=transaction.connection
@@ -682,6 +699,10 @@ class PersistentBusinessObject(BOBase):
         if changed_values:
             for k, v in changed_values.items():
                 update.assignment(k, Value(k, v))
+            update.assignment(
+                "row_version",
+                Value("row_version", expected_row_version + 1),
+            )
             self._data["last_updated"] = datetime.now().astimezone(UTC)
             update.assignment(
                 "last_updated", Value("last_updated", self._data["last_updated"])
@@ -734,11 +755,15 @@ class PersistentBusinessObject(BOBase):
         if self._data is None:
             return {}
         if old_values is None or old_values == {}:
-            return {k: v for k, v in self._data.items() if k not in ("bo_name", "id")}
+            return {
+                k: v
+                for k, v in self._data.items()
+                if k not in ("bo_name", "id", "row_version")
+            }
 
         changes: dict[str, Any] = {}
         for k, old_value in old_values.items():
-            if k not in ("bo_name", "id", "last_updated"):
+            if k not in ("bo_name", "id", "last_updated", "row_version"):
                 if (
                     (  # pylint: disable=protected-access
                         old_value._data != self._data[k]._data

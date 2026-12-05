@@ -11,12 +11,12 @@ from core.exceptions import DBSchemaError, DataError, OperationalError
 from business_objects.persistent_business_object import PersistentBusinessObject
 import database
 import database.dbms.db_base
-from database.sql import SQL
+from database.sql import SQL, SQLTransaction
 from database.sql_statement import SQLTemplate
 from bom_persistent.management.db_schema import DBSchema
 
-CURRENT_DB_SCHEMA_VERSION = 1
-COMPATIBLE_DB_SCHEMA_VERSIONS = [1]
+CURRENT_DB_SCHEMA_VERSION = 2
+COMPATIBLE_DB_SCHEMA_VERSIONS = [2]
 
 
 async def _create_all_tables(
@@ -59,6 +59,22 @@ async def upgrade_db_schema(
     if from_version is None:
         await _create_all_tables(objects)
         return
+    if from_version < 2:
+        tables = {
+            bo.table
+            for bo in objects
+            if not bo.is_specializing()
+            and not (
+                (skip := getattr(bo, "skip_create_table", None))
+                and skip()  # pylint: disable=not-callable
+            )
+        }
+        async with SQLTransaction() as transaction:
+            for table in sorted(tables):
+                await transaction.sql().script(
+                    f"ALTER TABLE {table} "
+                    "ADD COLUMN row_version INTEGER NOT NULL DEFAULT 1"
+                ).execute()
 
 
 async def check_db_schema():

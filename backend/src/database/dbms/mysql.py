@@ -121,7 +121,7 @@ class MySQLColumnDefinition(SQLColumnDefinition):
         BOColumnConstraint.BOC_PK: "PRIMARY KEY",
         BOColumnConstraint.BOC_PK_INC: "AUTO_INCREMENT PRIMARY KEY",
         BOColumnConstraint.BOC_FK: "REFERENCES {relation} (id)",
-        BOColumnConstraint.BOC_DEFAULT: "DEFAULT",
+        BOColumnConstraint.BOC_DEFAULT: "DEFAULT {default}",
         BOColumnConstraint.BOC_DEFAULT_CURR: "DEFAULT CURRENT_TIMESTAMP(6)",
         BOColumnConstraint.BOC_ON_UPDATE_CURR: "ON UPDATE CURRENT_TIMESTAMP(6)",
         # BOColumnFlag.BOC_INC: "not available ! @%?°",
