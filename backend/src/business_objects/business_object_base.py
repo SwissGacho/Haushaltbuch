@@ -6,7 +6,7 @@ Business objects are classes that support persistance in the data base
 import asyncio
 from datetime import datetime
 import itertools
-from typing import Any, Coroutine, Type, TypeAlias, Optional, Callable, Self
+from typing import Any, Type, Optional, Self
 import weakref
 import copy
 
@@ -33,6 +33,7 @@ from business_objects.bo_descriptors import (
     AttributeType,
     BOColumnConstraint,
     BOBaseBase,
+    BOCallback,
     _PersistentAttr,
     BOStr,
     BOId,
@@ -40,8 +41,6 @@ from business_objects.bo_descriptors import (
 )
 from business_objects.bo_semantic_role import BOSemanticRole
 from server.ws_connection_base import SessionBase
-
-BOCallback: TypeAlias = Callable[["BOBase", dict[str, Any]], Coroutine[Any, Any, None]]
 
 
 class BOBase(BOBaseBase):
@@ -104,7 +103,6 @@ class BOBase(BOBaseBase):
             )
 
         # Initialize instance-specific attributes
-        self._instance_subscribers: dict[int, BOCallback] = {}
         self._data: BOData | None = None
 
         # Assign data object based on bo_id
@@ -112,8 +110,6 @@ class BOBase(BOBaseBase):
         if data_object is None:
             data_object = BOData(self.__class__, bo_id)
         self.set_data_object(data_object)
-        self.last_updated = None
-        self._instance_subscriber_id = itertools.count(1)
         self._init_attrs(attributes)
         self.__class__._loaded_instances.add(self)
         BOBase.subscriptions_report()
@@ -183,6 +179,12 @@ class BOBase(BOBaseBase):
             if self.id
             else f"{self.__class__.__name__}(no id)"
         )
+
+    def __eq__(self, value: object) -> bool:
+        return isinstance(value, self.__class__) and self._data is value._data
+
+    def __hash__(self) -> int:
+        return hash(self._data)
 
     def get_data[T](self, bo_descriptor: _PersistentAttr[T]) -> T | None:
         """Get the data of a business object attribute.
@@ -511,7 +513,9 @@ class BOBase(BOBaseBase):
         """Register a callback to be called when this instance changes or is deleted."""
         if not callable(callback):
             raise ValueError("Callback must be callable")
-        subscriber_id: int = next(self._instance_subscriber_id)
+        if not isinstance(self._data, BOData):
+            raise RuntimeError("Instance has no associated BOData object")
+        subscriber_id: int = next(self._data._instance_subscriber_id)
         LOG.log(
             VERBOSE_DEBUG,
             f"BOBase.subscribe_to_instance: Subscribing callback '{callable_name(callback)}' ",
@@ -520,13 +524,15 @@ class BOBase(BOBaseBase):
             VERBOSE_DEBUG,
             f" -  with id {subscriber_id} to instance {str(self)} with id {self.id}",
         )
-        self._instance_subscribers[subscriber_id] = callback
+        self._data._instance_subscribers[subscriber_id] = callback
         BOBase.subscriptions_report()
         return subscriber_id
 
     def unsubscribe_from_instance(self, callback_id: int):
         """Unregister a callback from the instance subscriber list by id."""
-        if callback_id not in self._instance_subscribers:
+        if not isinstance(self._data, BOData):
+            raise RuntimeError("Instance has no associated BOData object")
+        if callback_id not in self._data._instance_subscribers:
             LOG.warning(
                 f"BOBase.unsubscribe_from_instance_by_id: no subscribers with id {callback_id}"
             )
@@ -536,8 +542,13 @@ class BOBase(BOBaseBase):
             f"BOBase.unsubscribe_from_instance: Unsubscribing callback "
             f"with id {callback_id} from instance {str(self)}",
         )
-        del self._instance_subscribers[callback_id]
+        del self._data._instance_subscribers[callback_id]
         BOBase.subscriptions_report()
+
+    def instance_subscriber_ids(self) -> list[int]:
+        if not isinstance(self._data, BOData):
+            raise RuntimeError("Instance has no associated BOData object")
+        return list(self._data._instance_subscribers.keys())
 
     async def business_values_as_dict(
         self, session: Optional[SessionBase] = None
@@ -585,32 +596,11 @@ class BOBase(BOBaseBase):
     def notify_instance_subscribers(self, old_values: dict[str, Any]):
         """Notify all subscribers of this instance about a change."""
         # LOG.debug(f"Notifying {len(self._instance_subscribers)} subscribers for {self}")
-        if not self.id:
-            self.notify_my_instance_subscribers(old_values)
-        else:
-            self.__class__.notify_all_instance_subscribers(self, old_values)
-
-    def notify_my_instance_subscribers(self, old_values: dict[str, Any]):
-        """Notify all subscribers of this instance about a change."""
-        # LOG.debug(f"Notifying {len(self._instance_subscribers)} subscribers for {self}")
+        if not isinstance(self._data, BOData):
+            raise RuntimeError("Instance has no associated BOData object")
         self.__class__.notify_bo_subscribers(
-            self._instance_subscribers, self, old_values
+            self._data._instance_subscribers, self, old_values
         )
-
-    @classmethod
-    def notify_all_instance_subscribers(
-        cls, instance: "BOBase", old_values: dict[str, Any]
-    ):
-        """Notify all subscribers of a specific instance about a change."""
-        for loaded_instance in cls._loaded_instances:
-            try:
-                if loaded_instance.id == instance.id:
-                    loaded_instance.notify_my_instance_subscribers(old_values)
-            except AttributeError:
-                LOG.error(
-                    f"AttributeError on notifying instance subscribers for {loaded_instance=}"
-                )
-        return
 
     @classmethod
     def notify_change_subscribers(
@@ -705,9 +695,12 @@ class BOBase(BOBaseBase):
                 "change subscribers": subs_repr(bo_class._change_subscribers, bo_name),
             }
             for instance in bo_class._loaded_instances:
-                if len(instance._instance_subscribers) > 0:
+                if (
+                    isinstance(instance._data, BOData)
+                    and len(instance._data._instance_subscribers) > 0
+                ):
                     subs[bo_name]["instances"].append(
-                        subs_repr(instance._instance_subscribers, bo_name)
+                        subs_repr(instance._data._instance_subscribers, bo_name)
                     )
                 else:
                     subs[bo_name]["instances"].append(

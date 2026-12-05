@@ -78,7 +78,7 @@ class Test_200__BOList(unittest.IsolatedAsyncioTestCase):
         MockConcreteBO.unsubscribe_from_all_changes = Mock()
         bo_list = BOList(index="mock_bo", bo_type=MockConcreteBO, connection=con)
 
-        async def callback(_):
+        async def callback(_, __):
             return None
 
         callback_id = bo_list.subscribe_to_instance(callback)

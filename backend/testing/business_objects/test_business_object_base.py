@@ -310,7 +310,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         callback = AsyncMock()
         subscriber_id = bo_instance.subscribe_to_instance(callback)
         self.assertEqual(
-            bo_instance._instance_subscribers[subscriber_id],
+            bo_instance._data._instance_subscribers[subscriber_id],
             callback,
         )
 
@@ -320,7 +320,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         callback = AsyncMock()
         subscriber_id = bo_instance.subscribe_to_instance(callback)
         bo_instance.unsubscribe_from_instance(subscriber_id)
-        self.assertNotIn(subscriber_id, bo_instance._instance_subscribers)
+        self.assertNotIn(subscriber_id, bo_instance._data._instance_subscribers)
         second_unsubscribe = bo_instance.unsubscribe_from_instance(subscriber_id)
         self.assertIsNone(second_unsubscribe)
 
@@ -376,7 +376,9 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             mock_updated_values = {"id": (None, 1)}
             bo_instance.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_called_once_with(
-                bo_instance._instance_subscribers, bo_instance, mock_updated_values
+                bo_instance._data._instance_subscribers,
+                bo_instance,
+                mock_updated_values,
             )
 
     def test_121_notify_change_subscribers(self):
@@ -468,7 +470,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             mock_updated_values = {"id": (None, 300001)}
             first.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_any_call(
-                second._instance_subscribers, second, mock_updated_values
+                second._data._instance_subscribers, second, mock_updated_values
             )
 
     def test_126_register_instance_conflicting_data_raises(self):

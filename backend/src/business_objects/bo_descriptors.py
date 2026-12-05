@@ -1,11 +1,12 @@
 """Data descriptors used in business objects"""
 
+from ast import TypeAlias
 from dataclasses import dataclass
 import json
 from enum import EnumType, Flag, StrEnum, auto
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, Callable, Coroutine, TypeAlias
 import sys
 
 from core.app_logging import getLogger, log_exit
@@ -123,6 +124,11 @@ class BOBaseBase:
     def set_data[T](self, bo_descriptor: "_PersistentAttr[T]", value: T) -> None:
         "Set the value of an attribute in the business object data"
         raise NotImplementedError
+
+
+BOCallback: TypeAlias = Callable[
+    [BOBaseBase, dict[str, Any]], Coroutine[Any, Any, None]
+]
 
 
 class _PersistentAttr[T]:

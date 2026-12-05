@@ -64,7 +64,7 @@ class BOList(TransientBusinessObject):
             f"with instance subscription id = {callback_id}",
         )
         super().unsubscribe_from_instance(callback_id)
-        if not self._instance_subscribers and self._subscription_id is not None:
+        if not self.instance_subscriber_ids() and self._subscription_id is not None:
             self._bo_type.unsubscribe_from_all_changes(self._subscription_id)
             self._subscription_id = None
 
