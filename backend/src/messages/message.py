@@ -1,15 +1,15 @@
 """Websocket messages exchanged between backend and frontend"""
 
+from core.app_logging import getLogger, log_exit, Logger, redact, VERBOSE_DEBUG
+
+LOG: Logger = getLogger(__name__)
+
 from datetime import datetime, date
 from decimal import Decimal
 import pathlib
 from enum import StrEnum
 from json import dumps, loads
 from typing import Any, Optional
-
-from core.app_logging import getLogger, log_exit, Logger, redact, VERBOSE_DEBUG
-
-LOG: Logger = getLogger(__name__)
 
 from core.base_objects import BaseObject
 from server.ws_token import WSToken
@@ -33,6 +33,7 @@ class MessageType(StrEnum):
     WS_TYPE_OBJECT_SETUP = "ObjectSetup"
     WS_TYPE_STORE_SETUP = "StoreSetup"
     WS_TYPE_FETCH_SCHEMA = "FetchSchema"
+    WS_TYPE_RESULT = "Result"
 
 
 class MessageAttribute(StrEnum):
@@ -187,10 +188,11 @@ class Message(BaseObject):
                 )
             raise
 
-    async def handle_message(self, connection):
+    async def handle_message(self, connection) -> "Message | None":
         "Handle unknown message type"
         _ = connection
         LOG.error(f"received unknown message ({redact(self.message)})")
+        raise RuntimeError("Unknown message type")
 
 
 log_exit(LOG)

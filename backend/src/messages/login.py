@@ -81,23 +81,18 @@ class LoginMessage(Message):
                 )
             connection.session = session
             local_LOG = get_context_logger(LOG, **connection.connection_context)
-            await connection.send_message(
-                WelcomeMessage(
-                    token=token,
-                    ses_token=session.token,
-                    status=App.status,
-                    authenticated_user=(
-                        session.user.name
-                        if App.status == Status.STATUS_MULTI_USER
-                        else None
-                    ),
-                    version_info=(  # pylint: disable=no-member
-                        App.status_object.version if connection.is_primary else None
-                    ),
-                )
-            )
-            local_LOG.debug(
-                f"login{' to primary session' if connection.is_primary else ''} successful"
+            return WelcomeMessage(
+                token=token,
+                ses_token=session.token,
+                status=App.status,
+                authenticated_user=(
+                    session.user.name
+                    if App.status == Status.STATUS_MULTI_USER
+                    else None
+                ),
+                version_info=(  # pylint: disable=no-member
+                    App.status_object.version if connection.is_primary else None
+                ),
             )
         except PermissionError:
             await connection.abort_connection(reason="Access denied")

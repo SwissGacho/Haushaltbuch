@@ -34,7 +34,7 @@ class FetchSchemaMessage(Message):
             object_type=requested_type,
         )
         # LOG.debug(f"Sending object schema message: {msg}")
-        await connection.send_message(msg)
+        return msg
 
 
 log_exit(LOG)
