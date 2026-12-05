@@ -10,6 +10,8 @@ from server.ws_connection import WSConnection
 from messages.message import MessageType, MessageAttribute
 from messages.login import HelloMessage, ByeMessage, LoginMessage
 
+from ...src.messages.result_message import RESULT_CODE
+
 
 class Test_100_WS_Connection(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
@@ -205,3 +207,75 @@ class Test_100_WS_Connection(unittest.IsolatedAsyncioTestCase):
 
     async def test_104d_abort_connection_with_all_args(self):
         await self._104_abort_connection({"token": "MockToken", "reason": "MockReason"})
+
+    async def test_105a_handling_message_sends_response(self):
+        mock_message = Mock(name="mock_message")
+        mock_response = Mock(name="mock_response")
+        mock_message.token = self.connection._token
+        mock_message.handle_message = AsyncMock(
+            name="handle_message", return_value=mock_response
+        )
+
+        self.connection.send_message = AsyncMock(name="send_message")
+
+        await self.connection.handle_message(mock_message, check_ses_token=False)
+
+        mock_message.handle_message.assert_awaited_once_with(self.connection)
+        self.connection.send_message.assert_awaited_once_with(mock_response)
+
+    async def test_105b_send_default_response_when_handle_message_returns_none(self):
+        mock_message = Mock(name="mock_message")
+        mock_message.token = self.connection._token
+        mock_message.handle_message = AsyncMock(
+            name="handle_message", return_value=None
+        )
+
+        self.connection.send_message = AsyncMock(name="send_message")
+
+        await self.connection.handle_message(mock_message, check_ses_token=False)
+
+        mock_message.handle_message.assert_awaited_once_with(self.connection)
+        self.connection.send_message.assert_awaited_once()
+        sent_message = self.connection.send_message.call_args[0][0]
+        self.assertEqual(sent_message.token, self.connection._token)
+        self.assertEqual(
+            sent_message.message[MessageAttribute.WS_ATTR_PAYLOAD]["result_code"],
+            RESULT_CODE.SUCCESS.value,
+        )
+
+    async def test_105c_unhandled_message_sends_default_error_response(self):
+        mock_message = Mock(name="mock_message")
+        mock_message.token = self.connection._token
+        mock_message.handle_message = AsyncMock(
+            name="handle_message", side_effect=Exception("Unhandled error")
+        )
+
+        self.connection.send_message = AsyncMock(name="send_message")
+
+        with self.assertRaises(core.exceptions.WSConnectionClosed):
+            await self.connection.handle_message(mock_message, check_ses_token=False)
+
+        mock_message.handle_message.assert_awaited_once_with(self.connection)
+        self.assertEqual(self.connection.send_message.await_count, 2)
+        sent_message = self.connection.send_message.call_args_list[0].args[0]
+        self.assertEqual(sent_message.token, self.connection._token)
+        self.assertEqual(
+            sent_message.message[MessageAttribute.WS_ATTR_PAYLOAD]["result_code"],
+            RESULT_CODE.FAILURE.value,
+        )
+
+    async def test_105d_exception_on_response_raises(self):
+        mock_message = Mock(name="mock_message")
+        mock_message.token = self.connection._token
+        mock_message.handle_message = AsyncMock(
+            name="handle_message", return_value=Mock(name="mock_response")
+        )
+
+        self.connection.send_message = AsyncMock(
+            name="send_message", side_effect=Exception("Send message error")
+        )
+
+        with self.assertRaises(Exception) as context:
+            await self.connection.handle_message(mock_message, check_ses_token=False)
+
+        self.assertEqual(str(context.exception), "Send message error")

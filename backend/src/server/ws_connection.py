@@ -322,10 +322,12 @@ class WSConnection(WSConnectionBase):
             )
         try:
             await self.send_message(response)
+        except core.exceptions.WSConnectionClosed:
+            raise
         except Exception:
             self.conn_logger.exception("Error sending response.")
             await self.abort_connection(
-                reason="Error handling message", token=message.token
+                reason="Error sending response", token=message.token
             )
             return
 
