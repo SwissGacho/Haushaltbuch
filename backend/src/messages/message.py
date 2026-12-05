@@ -1,15 +1,15 @@
 """Websocket messages exchanged between backend and frontend"""
 
-from core.app_logging import getLogger, log_exit, Logger, redact, VERBOSE_DEBUG
-
-LOG: Logger = getLogger(__name__)
-
 from datetime import datetime, date
 from decimal import Decimal
 import pathlib
 from enum import StrEnum
 from json import dumps, loads
 from typing import Any, Optional
+
+from core.app_logging import getLogger, log_exit, Logger, redact, VERBOSE_DEBUG
+
+LOG: Logger = getLogger(__name__)
 
 from core.base_objects import BaseObject
 from server.ws_token import WSToken
