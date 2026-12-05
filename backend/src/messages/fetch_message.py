@@ -15,7 +15,7 @@ class FetchMessage(Message):
     def message_type(cls) -> MessageType:
         return MessageType.WS_TYPE_FETCH
 
-    async def handle_message(self, connection: WSConnectionBase):
+    async def handle_message(self, connection: WSConnectionBase) -> None | Message:
         "handle a fetch message"
         object_type_name = self.message.get(MessageAttribute.WS_ATTR_OBJECT)
         conditions = self.message.get(MessageAttribute.WS_ATTR_CONDITIONS)

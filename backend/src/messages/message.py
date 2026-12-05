@@ -33,6 +33,7 @@ class MessageType(StrEnum):
     WS_TYPE_OBJECT_SETUP = "ObjectSetup"
     WS_TYPE_STORE_SETUP = "StoreSetup"
     WS_TYPE_FETCH_SCHEMA = "FetchSchema"
+    WS_TYPE_RESULT = "Result"
 
 
 class MessageAttribute(StrEnum):
@@ -187,10 +188,11 @@ class Message(BaseObject):
                 )
             raise
 
-    async def handle_message(self, connection):
+    async def handle_message(self, connection) -> "Message | None":
         "Handle unknown message type"
         _ = connection
         LOG.error(f"received unknown message ({redact(self.message)})")
+        raise RuntimeError("Unknown message type")
 
 
 log_exit(LOG)

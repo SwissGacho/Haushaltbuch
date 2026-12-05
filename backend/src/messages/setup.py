@@ -12,6 +12,7 @@ from messages.fetch_message import FetchMessage
 from messages.store_message import StoreMessage
 from messages.message import MessageType, MessageAttribute
 from messages.bo_message import ObjectMessage, DataObjectTypes
+from messages.result_message import FailureMessage
 
 
 class _SetupPayloadKeys(StrEnum):
@@ -49,7 +50,9 @@ class FetchSetupMessage(FetchMessage):
                 },
                 token=token,
             )
-            await connection.send_message(msg)
+            return msg
+
+        return FailureMessage(token=token, message="Unknown object type")
 
 
 class ObjectSetupMessage(ObjectMessage):

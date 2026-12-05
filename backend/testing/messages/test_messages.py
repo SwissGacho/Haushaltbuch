@@ -299,6 +299,7 @@ class Test_100_Message(unittest.IsolatedAsyncioTestCase):
         with (
             patch("messages.message.redact", return_value="<redacted>") as mock_redact,
             patch("messages.message.LOG") as mock_log,
+            self.assertRaises(RuntimeError),
         ):
             await message.handle_message(connection=object())
 
