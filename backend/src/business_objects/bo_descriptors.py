@@ -1,6 +1,5 @@
 """Data descriptors used in business objects"""
 
-from ast import TypeAlias
 from dataclasses import dataclass
 import json
 from enum import EnumType, Flag, StrEnum, auto

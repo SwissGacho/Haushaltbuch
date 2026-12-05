@@ -697,7 +697,7 @@ class BOBase(BOBaseBase):
             for instance in bo_class._loaded_instances:
                 if (
                     isinstance(instance._data, BOData)
-                    and len(instance._data._instance_subscribers) > 0
+                    and len(instance.instance_subscriber_ids()) > 0
                 ):
                     subs[bo_name]["instances"].append(
                         subs_repr(instance._data._instance_subscribers, bo_name)
