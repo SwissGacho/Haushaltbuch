@@ -7,10 +7,9 @@ import inspect
 import websockets.exceptions
 import core.exceptions
 from server.ws_connection import WSConnection
-from messages.message import MessageType, MessageAttribute
-from messages.login import HelloMessage, ByeMessage, LoginMessage
-
-from ...src.messages.result_message import RESULT_CODE
+from messages.message import MessageAttribute
+from messages.login import LoginMessage
+from messages.result_message import RESULT_CODE
 
 
 class Test_100_WS_Connection(unittest.IsolatedAsyncioTestCase):

@@ -24,7 +24,12 @@ from messages.message import Message, MessageAttribute
 from messages.login import HelloMessage, ByeMessage, LoginMessage
 from messages.admin import LogMessage, EchoMessage
 from messages.setup import FetchSetupMessage, StoreSetupMessage
-from messages.result_message import RESULT_CODE, ResultMessage
+from messages.result_message import (
+    RESULT_CODE,
+    FailureMessage,
+    ResultMessage,
+    SuccessMessage,
+)
 from server.ws_connection_base import WSConnectionBase
 from server.ws_message_sender import WSMessageSender
 from server.ws_token import WSToken
@@ -298,10 +303,8 @@ class WSConnection(WSConnectionBase):
         except Exception:
             self.conn_logger.exception("Error handling message.")
 
-            response = ResultMessage(
-                token=message.token,
-                message="Error handling message.",
-                result_code=RESULT_CODE.FAILURE,
+            response = FailureMessage(
+                token=message.token, message="Error handling message."
             )
 
             try:
@@ -318,10 +321,9 @@ class WSConnection(WSConnectionBase):
         if response is None:
             self.conn_logger.debug("No response generated for message.")
 
-            response = ResultMessage(
+            response = SuccessMessage(
                 token=message.token,
                 message="Operation successfully handled.",
-                result_code=RESULT_CODE.SUCCESS,
             )
         try:
             await self.send_message(response)
