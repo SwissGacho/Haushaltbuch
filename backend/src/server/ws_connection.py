@@ -293,6 +293,8 @@ class WSConnection(WSConnectionBase):
         try:
             response = await message.handle_message(self)
 
+        except core.exceptions.WSConnectionClosed:
+            raise
         except Exception:
             self.conn_logger.exception("Error handling message.")
 
