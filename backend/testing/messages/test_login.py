@@ -33,7 +33,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             is_primary=False,
             authenticated_user=None,
         )
-        connection.send_message = AsyncMock()
         connection.abort_connection = AsyncMock()
 
         with (
@@ -52,15 +51,13 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
                 Mock(return_value=Mock(debug=Mock())),
             ) as mock_ctx_logger,
         ):
-            await msg.handle_message(connection)
+            sent_message = await msg.handle_message(connection)
 
         mock_check_login.assert_awaited_once_with(None)
         mock_session_class.assert_called_once()
         self.assertEqual(mock_ctx_logger.call_count, 2)
         self.assertIs(connection.session, session)
         connection.abort_connection.assert_not_awaited()
-        connection.send_message.assert_awaited_once()
-        sent_message = connection.send_message.await_args.args[0]
         self.assertIsInstance(sent_message, WelcomeMessage)
         self.assertEqual(
             sent_message.message[MessageAttribute.WS_ATTR_TYPE],
@@ -91,7 +88,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             connection_context={"connection": "ws-1"},
             is_primary=True,
         )
-        connection.send_message = AsyncMock()
         connection.abort_connection = AsyncMock()
 
         mock_session_class = Mock()
@@ -112,7 +108,7 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
                 Mock(return_value=Mock(debug=Mock())),
             ),
         ):
-            await msg.handle_message(connection)
+            sent_message = await msg.handle_message(connection)
 
         mock_session_class.get_session_from_token.assert_called_once_with(
             ses_token="ses-token",
@@ -121,8 +117,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
         )
         mock_check_login.assert_not_awaited()
         self.assertIs(connection.session, session)
-        connection.send_message.assert_awaited_once()
-        sent_message = connection.send_message.await_args.args[0]
         self.assertEqual(
             sent_message.message[MessageAttribute.WS_ATTR_AUTHENTICATED_USER],
             "alice",
@@ -151,7 +145,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             is_primary=False,
             authenticated_user=None,
         )
-        connection.send_message = AsyncMock()
         connection.abort_connection = AsyncMock()
 
         mock_session_class = Mock()
@@ -169,7 +162,7 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
                 Mock(return_value=Mock(debug=Mock())),
             ),
         ):
-            await msg.handle_message(connection)
+            sent_message = await msg.handle_message(connection)
 
         mock_session_class.get_session_from_token.assert_called_once_with(
             ses_token="",
@@ -179,8 +172,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
         mock_check_login.assert_not_awaited()
         self.assertIs(connection.session, session)
         connection.abort_connection.assert_not_awaited()
-        connection.send_message.assert_awaited_once()
-        sent_message = connection.send_message.await_args.args[0]
         self.assertIsInstance(sent_message, WelcomeMessage)
         self.assertEqual(
             sent_message.message[MessageAttribute.WS_ATTR_SES_TOKEN], "ses-token"
@@ -207,7 +198,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             is_primary=False,
             authenticated_user=None,
         )
-        connection.send_message = AsyncMock()
         connection.abort_connection = AsyncMock()
 
         mock_session_class = Mock(return_value=session)
@@ -225,7 +215,7 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
                 Mock(return_value=Mock(debug=Mock())),
             ),
         ):
-            await msg.handle_message(connection)
+            sent_message = await msg.handle_message(connection)
 
         mock_session_class.assert_called_once()
         session_args, session_kwargs = mock_session_class.call_args
@@ -233,7 +223,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session_kwargs["conn_token"].token, "conn-token")
         self.assertIs(session_kwargs["connection"], connection)
         self.assertIs(connection.session, session)
-        connection.send_message.assert_awaited_once()
 
     async def test_104_handle_message_success_new_session_single_user(self):
         msg = LoginMessage(
@@ -251,7 +240,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             connection_context={"connection": "ws-1"},
             is_primary=False,
         )
-        connection.send_message = AsyncMock()
         connection.abort_connection = AsyncMock()
 
         with (
@@ -266,9 +254,8 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
                 Mock(return_value=Mock(debug=Mock())),
             ),
         ):
-            await msg.handle_message(connection)
+            sent_message = await msg.handle_message(connection)
 
-        sent_message = connection.send_message.await_args.args[0]
         self.assertIsInstance(sent_message, WelcomeMessage)
         self.assertNotIn(
             MessageAttribute.WS_ATTR_AUTHENTICATED_USER,
@@ -289,7 +276,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             connection_context={"connection": "ws-1"},
             is_primary=False,
         )
-        connection.send_message = AsyncMock()
         connection.abort_connection = AsyncMock()
 
         with (
@@ -305,7 +291,6 @@ class Test_100_LoginMessages(unittest.IsolatedAsyncioTestCase):
             await msg.handle_message(connection)
 
         connection.abort_connection.assert_awaited_once_with(reason="Access denied")
-        connection.send_message.assert_not_awaited()
 
     async def test_106_handle_message_token_expired_aborts(self):
         msg = LoginMessage(

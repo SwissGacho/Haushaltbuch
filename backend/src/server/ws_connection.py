@@ -11,7 +11,6 @@ from core.app_logging import (
     log_exit,
     DEBUG,
     VERBOSE_DEBUG,
-    redact,
     pprint_lines,
     redact_truncate,
 )
@@ -25,6 +24,12 @@ from messages.message import Message, MessageAttribute
 from messages.login import HelloMessage, ByeMessage, LoginMessage
 from messages.admin import LogMessage, EchoMessage
 from messages.setup import FetchSetupMessage, StoreSetupMessage
+from messages.result_message import (
+    RESULT_CODE,
+    FailureMessage,
+    ResultMessage,
+    SuccessMessage,
+)
 from server.ws_connection_base import WSConnectionBase
 from server.ws_message_sender import WSMessageSender
 from server.ws_token import WSToken
@@ -265,31 +270,71 @@ class WSConnection(WSConnectionBase):
         self._token.invalidate()
 
     async def handle_message(self, message: Message, check_ses_token=True):
-        "accept a message from the client and trigger according actions"
+        """Validate, dispatch and respond to an incoming client message."""
         if isinstance(message, LogMessage):
             # LogMessage is handled without checking the session token, as it may be sent before login.
             await message.handle_message(self)
             return
-        if self._token == message.token:
-            if check_ses_token:
-                # Check if the session token is valid for this connection
-                if not self._session:
-                    self.conn_logger.error("No session associated with this connection")
-                    await self.abort_connection(
-                        reason="No session associated with this connection"
-                    )
-                if not WSToken.check_token(str(self._session.token)):
-                    self.conn_logger.warning(
-                        "Received message with invalid session token."
-                    )
-                    await self.abort_connection(
-                        reason="Invalid session token", token=message.token
-                    )
-            # self.conn_logger.debug(f"Received message")
-            await message.handle_message(self)
-        else:
-            self.conn_logger.warning(f"Received invalid token {message.token}")
+        if self._token != message.token:
+            self.conn_logger.warning(f"Received invalid token.")
             await self.abort_connection(reason="Invalid Token", token=message.token)
+            raise RuntimeError("Abort connection failed")
+        if check_ses_token:
+            # Check if the session token is valid for this connection
+            if not self._session:
+                self.conn_logger.error("No session associated with this connection")
+                await self.abort_connection(
+                    reason="No session associated with this connection"
+                )
+                return
+            if not WSToken.check_token(str(self._session.token)):
+                self.conn_logger.warning("Received invalid session token.")
+                await self.abort_connection(
+                    reason="Invalid session token", token=message.token
+                )
+                return
+        # self.conn_logger.debug(f"Received message")
+
+        try:
+            response = await message.handle_message(self)
+
+        except core.exceptions.WSConnectionClosed:
+            raise
+        except Exception:
+            self.conn_logger.exception("Error handling message.")
+
+            response = FailureMessage(
+                token=message.token, message="Error handling message."
+            )
+
+            try:
+                await self.send_message(response)
+            except core.exceptions.WSConnectionClosed:
+                raise
+            except Exception:
+                self.conn_logger.exception("Error sending failure response.")
+            await self.abort_connection(
+                reason="Error handling message", token=message.token
+            )
+            return
+
+        if response is None:
+            self.conn_logger.debug("No response generated for message.")
+
+            response = SuccessMessage(
+                token=message.token,
+                message="Operation successfully handled.",
+            )
+        try:
+            await self.send_message(response)
+        except core.exceptions.WSConnectionClosed:
+            raise
+        except Exception:
+            self.conn_logger.exception("Error sending response.")
+            await self.abort_connection(
+                reason="Error sending response", token=message.token
+            )
+            return
 
 
 log_exit(LOG)

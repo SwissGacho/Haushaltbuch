@@ -13,6 +13,8 @@ class SessionBase:
 class WSConnectionBase:
     "Base class for WebSocket connections"
 
+    is_primary: bool
+
     def _register_connection(self, key: str | None = None) -> None:
         raise NotImplementedError()
 

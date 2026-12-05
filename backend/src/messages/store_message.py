@@ -14,6 +14,8 @@ from core.app_logging import (
 
 LOG: Logger = getLogger(__name__)
 
+STORE_RETRY_COUNT = 3
+
 from business_objects.business_object_base import BOBase
 from messages.message import Message, MessageAttribute, MessageType
 from messages.bo_message import ObjectMessage
@@ -27,7 +29,9 @@ class StoreMessage(Message):
     def message_type(cls) -> MessageType:
         return MessageType.WS_TYPE_STORE
 
-    async def handle_message(self, connection: WSConnectionBase):
+    async def handle_message(
+        self, connection: WSConnectionBase
+    ) -> None | ObjectMessage:
         "Handle a StoreMessage"
         if LOG.isEnabledFor(VERBOSE_DEBUG):
             LOG.debug("StoreMessage.handle_message:")
@@ -58,6 +62,7 @@ class StoreMessage(Message):
                     f"StoreMessage.handle_message: Ignoring unknown attribute '{key}' "
                     f"for business object '{bo_type.__name__}'"
                 )
+
         await affected_bo.store(connection.session if connection else None)
 
         # Send a response message back to the frontend with the new id of the stored business object
@@ -68,7 +73,7 @@ class StoreMessage(Message):
                 session=connection.session if connection else None
             ),
         )
-        await connection.send_message(response_message)
+        return response_message
 
 
 log_exit(LOG)
