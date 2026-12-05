@@ -15,6 +15,7 @@ LOG = getLogger(__name__)
 import core.exceptions
 from server.ws_connection_base import WSConnectionBase, SessionBase
 from server.ws_message_sender import WSMessageSender
+from business_objects.bo_descriptors import BOBaseBase
 from business_objects.business_object_base import BOBase
 from business_objects.persistent_business_object import PersistentBusinessObject
 
@@ -123,7 +124,7 @@ class BOSubscription(Generic[T], WSMessageSender):
             return []
         return [self._obj] if self._obj is not None else []
 
-    async def _handle_event_(self, _: BOBase, old_values: dict[str, Any]):
+    async def _handle_event_(self, _: BOBaseBase, old_values: dict[str, Any]):
         """Should be called when the underlying information of the list changes.
         This method will update the list of objects and notify subscribers."""
         # LOG.debug(f"BOSubscription._handle_event_({changed_bo}) - {self._bo_type=}")

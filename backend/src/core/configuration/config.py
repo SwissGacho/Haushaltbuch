@@ -22,7 +22,7 @@ from core.status import Status
 from core.reconfigure_logging import reconfigure_logging
 from core.exceptions import ConfigurationError
 from core.base_objects import ConfigurationBaseClass, Config
-from business_objects.business_object_base import BOBase
+from business_objects.bo_descriptors import BOBaseBase
 from bom_persistent.management.configuration import ApplicationConfiguration
 from bom_persistent.management.user import SingleUser, UserRole
 from bom_transient.cmdline_configuration import CmdlineConfiguration
@@ -38,7 +38,9 @@ class AppConfiguration(ConfigurationBaseClass):
         self._file_configuration: Optional[FileConfiguration] = None
         self._global_configuration: Optional[ApplicationConfiguration] = None
 
-    async def config_change_handler(self, _: BOBase, __: dict[str, tuple[Any, Any]]):
+    async def config_change_handler(
+        self, _: BOBaseBase, __: dict[str, tuple[Any, Any]]
+    ):
         """Handle events from the configuration business objects.
         This is needed to react to changes in the configuration,
         e.g. to reconfigure logging when the log level is changed in the configuration.

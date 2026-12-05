@@ -1,12 +1,14 @@
 """Data objects containing the data of a business object (BO). Unique per business-object id (bo_id)."""
 
+import itertools
+
 from core.app_logging import getLogger, log_exit, VERBOSE_DEBUG
 
 LOG = getLogger(__name__)
 
 from typing import Any, Type, TypeVar
 
-from business_objects.bo_descriptors import BOBaseBase, _PersistentAttr
+from business_objects.bo_descriptors import BOBaseBase, BOCallback, _PersistentAttr
 
 T = TypeVar("T")
 
@@ -17,6 +19,8 @@ class BOData:
     def __init__(self, object: Type[BOBaseBase], id: int | None = None):
         """Initialize the BOData object with the given BO class. If an ID is provided, it is set for any attribute named 'id'."""
         self._object = object
+        self._instance_subscribers: dict[int, BOCallback] = {}
+        self._instance_subscriber_id = itertools.count(1)
         self._data: dict[str, Any] = {}
         self._db_data: dict[str, Any] = {}
         attributes = object.attributes_as_dict()
