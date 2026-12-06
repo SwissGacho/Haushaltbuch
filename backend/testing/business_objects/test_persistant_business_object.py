@@ -426,7 +426,6 @@ class Test_100_Persistent_Business_Object_classmethods(
 
 class Test_200_BOBase_access(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        MockPersistentBO2._loaded_instances.clear()  # type: ignore
         MockPersistentBO2._data_objects.clear()  # type: ignore
         self.mock_bo = MockPersistentBO2()
         self.mock_sql = AsyncMock(name="mock_sql")

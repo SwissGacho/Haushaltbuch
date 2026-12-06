@@ -205,9 +205,10 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
     def test_101_assign_id(self):
         bo_instance = MockBO1()
         bo_instance._assign_id(1)
-        self.assertIn(bo_instance, MockBO1._loaded_instances)
         self.assertEqual(bo_instance.id, 1)
-        self.assertIn(1, [instance.id for instance in MockBO1._loaded_instances])
+        self.assertIn(1, MockBO1._data_objects)
+        self.assertIs(bo_instance._data, MockBO1._data_objects[1])
+        self.assertIn(bo_instance, MockBO1._data_objects[1].wrappers)
 
     def test_101_equality_for_shared_id(self):
         bo_instance_1 = MockBO1()

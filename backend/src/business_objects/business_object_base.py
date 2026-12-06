@@ -66,7 +66,7 @@ class BOBase(BOBaseBase):
 
     def __init_subclass__(cls) -> None:
         super().__init_subclass__()
-        cls._loaded_instances: weakref.WeakSet[Self] = weakref.WeakSet()
+        # cls._loaded_instances: weakref.WeakSet[Self] = weakref.WeakSet()
         cls._data_objects: weakref.WeakValueDictionary[int, BOData] = (
             weakref.WeakValueDictionary()
         )
@@ -111,7 +111,7 @@ class BOBase(BOBaseBase):
             data_object = BOData(self.__class__, bo_id)
         self.set_data_object(data_object)
         self._init_attrs(attributes)
-        self.__class__._loaded_instances.add(self)
+        # self.__class__._loaded_instances.add(self)
         BOBase.subscriptions_report()
         # Construction does not change persisted state; store() emits change notifications.
 
@@ -251,6 +251,7 @@ class BOBase(BOBaseBase):
     def set_data_object(self, data_object: BOData):
         """Set the data object for this instance. Used when loading from the database."""
         self._data = data_object
+        data_object.wrappers.add(self)
         if self.id is not None:
             self.__class__.add_class_data_object(data_object, self.id)
 
@@ -687,14 +688,14 @@ class BOBase(BOBaseBase):
             if name not in exclude and (not include or name in include)
         ]:
             subs[bo_name] = {
-                "instances": [f"count={len(bo_class._loaded_instances)}"],
+                # "instances": [f"count={len(bo_class._loaded_instances)}"],
                 "bo_data": [f"count={len(bo_class._data_objects)}"],
                 "creation subscribers": subs_repr(
                     bo_class._creation_subscribers, bo_name
                 ),
                 "change subscribers": subs_repr(bo_class._change_subscribers, bo_name),
             }
-            for instance in bo_class._loaded_instances:
+            for key, instance in bo_class._data_objects.items():
                 if (
                     isinstance(instance._data, BOData)
                     and len(instance.instance_subscriber_ids()) > 0
