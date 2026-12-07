@@ -644,7 +644,7 @@ class BOBase(BOBaseBase):
         "Report current subscriptions to external file"
 
         # pylint: disable=protected-access
-        def subs_repr(subs, bo_name) -> list[str]:
+        def subs_repr(subs, bo_id=None) -> list[str]:
             rslt: list[str] = []
             for sub in subs.values():
                 s = ""
@@ -659,6 +659,8 @@ class BOBase(BOBaseBase):
                     s += f"{str(sub.__self__)}{('<'+str(id(sub.__self__))[-4:]+'>') if py_id else ''}"
                 elif hasattr(sub, "__name__"):
                     s += f"{sub.__name__}"
+                    if bo_id:
+                        s += f": {bo_id=}"
                 else:
                     s += f"{repr(sub)}"
                 rslt.append(s)
@@ -703,11 +705,11 @@ class BOBase(BOBaseBase):
                 ),
                 "creation subscribers": (
                     [f"count={len(bo_class._creation_subscribers)}"]
-                    + subs_repr(bo_class._creation_subscribers, bo_name)
+                    + subs_repr(bo_class._creation_subscribers)
                 ),
                 "change subscribers": (
                     [f"count={len(bo_class._change_subscribers)}"]
-                    + subs_repr(bo_class._change_subscribers, bo_name)
+                    + subs_repr(bo_class._change_subscribers)
                 ),
             }
             for key, data_obj in bo_class._data_objects.items():
@@ -722,7 +724,8 @@ class BOBase(BOBaseBase):
                     + (" <" + f"{id(data_obj)}"[-4:] + ">" if py_id else "")  # type: ignore[reportCallIssue]
                 )
                 subs[bo_name]["instance subscribers"] += subs_repr(
-                    data_obj._instance_subscribers, bo_name
+                    data_obj._instance_subscribers,
+                    bo_id=data_obj._data.get("id", "<no id>"),
                 )
         # LOG.debug(f"{subs=}")
         try:
