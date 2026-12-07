@@ -66,7 +66,6 @@ class BOBase(BOBaseBase):
 
     def __init_subclass__(cls) -> None:
         super().__init_subclass__()
-        # cls._loaded_instances: weakref.WeakSet[Self] = weakref.WeakSet()
         cls._data_objects: weakref.WeakValueDictionary[int, BOData] = (
             weakref.WeakValueDictionary()
         )
@@ -651,10 +650,14 @@ class BOBase(BOBaseBase):
             for sub in subs.values():
                 s = ""
                 if hasattr(sub, "__self__") and hasattr(sub.__self__, "_obj"):
-                    s += f"{str(sub.__self__._obj)}{('<'+str(id(sub.__self__._obj))[-4:]+'>') if py_id else ''}: "  # type: ignore[reportCallIssue]
-                    s += f"{sub.__self__._connection.connection_context.get('comp',sub.__self__._connection.connection_context.get('socket','unknown'))}"
+                    ctx = sub.__self__._connection.connection_context
+                    s += f"{ctx.get('comp',ctx.get('socket','unknown'))}:"
+                    s += f" bo_id={getattr(sub.__self__._obj, 'id', 'unknown')}"
+                    s += (
+                        f" {('<'+str(id(sub.__self__._obj))[-4:]+'>') if py_id else ''}"
+                    )
                 elif hasattr(sub, "__self__") and isinstance(sub.__self__, BOBase):
-                    s += f"{str(sub.__self__)}{('<'+str(id(sub.__self__))[-4:]+'>') if py_id else ''}"  # type: ignore[reportCallIssue]
+                    s += f"{str(sub.__self__)}{('<'+str(id(sub.__self__))[-4:]+'>') if py_id else ''}"
                 elif hasattr(sub, "__name__"):
                     s += f"{sub.__name__}"
                 else:
@@ -688,46 +691,48 @@ class BOBase(BOBaseBase):
             if name not in exclude and (not include or name in include)
         ]:
             subs[bo_name] = {
-                # "instances": [f"count={len(bo_class._loaded_instances)}"],
+                "BO-instances": [f"count={
+                    sum(
+                        [len(d.wrappers) for d in bo_class._data_objects.values()]
+                    )
+                }"],
                 "bo_data": [f"count={len(bo_class._data_objects)}"],
-                "creation subscribers": subs_repr(
-                    bo_class._creation_subscribers, bo_name
+                "instance subscribers": (
+                    [
+                        f"count={sum(len(d._instance_subscribers) for d in bo_class._data_objects.values())}"
+                    ]
                 ),
-                "change subscribers": subs_repr(bo_class._change_subscribers, bo_name),
+                "creation subscribers": (
+                    [f"count={len(bo_class._creation_subscribers)}"]
+                    + subs_repr(bo_class._creation_subscribers, bo_name)
+                ),
+                "change subscribers": (
+                    [f"count={len(bo_class._change_subscribers)}"]
+                    + subs_repr(bo_class._change_subscribers, bo_name)
+                ),
             }
-            for key, instance in bo_class._data_objects.items():
-                if (
-                    isinstance(instance._data, BOData)
-                    and len(instance.instance_subscriber_ids()) > 0
-                ):
-                    subs[bo_name]["instances"].append(
-                        subs_repr(instance._data._instance_subscribers, bo_name)
+            for key, data_obj in bo_class._data_objects.items():
+                for wrapper in data_obj.wrappers:
+                    subs[bo_name]["BO-instances"].append(
+                        f"bo_id={data_obj._data.get('id','<no id>')}"
+                        + (" <" + f"{id(wrapper)}"[-4:] + ">" if py_id else "")  # type: ignore[reportCallIssue]
                     )
-                else:
-                    subs[bo_name]["instances"].append(
-                        f"{str(instance)}"
-                        + (" <" + f"{id(instance)}"[-4:] + ">" if py_id else "")  # type: ignore[reportCallIssue]
-                        + ": no subscribers"
-                    )
-            LOG.log(
-                VERBOSE_DEBUG,
-                f"{bo_name} data objects: {bo_class._data_objects}, len = {len(bo_class._data_objects)}",
-            )
-            if len(bo_class._data_objects) == 0:
-                subs[bo_name]["bo_data"].append("no data objects")
-            else:
-                for id, instance in bo_class._data_objects.items():
-                    subs[bo_name]["bo_data"].append(
-                        (f"{id}"[-4:] + ": ") + str(instance)
-                    )
-        LOG.debug(f"{subs=}")
+                subs[bo_name]["bo_data"].append(
+                    (f"{key}"[-4:] + ": ")
+                    + f"bo_id={data_obj._data.get('id','<no id>')}"
+                    + (" <" + f"{id(data_obj)}"[-4:] + ">" if py_id else "")  # type: ignore[reportCallIssue]
+                )
+                subs[bo_name]["instance subscribers"] += subs_repr(
+                    data_obj._instance_subscribers, bo_name
+                )
+        # LOG.debug(f"{subs=}")
         try:
-            LOG.log(VERBOSE_DEBUG, f"Writing subscription statistics to {stats_file}")
+            # LOG.log(VERBOSE_DEBUG, f"Writing subscription statistics to {stats_file}")
             with open(stats_file, "w", encoding="utf-8") as f:
                 f.write(f"{datetime.now().isoformat()} - BO load report: \n")
-                LOG.log(
-                    VERBOSE_DEBUG, f"{datetime.now().isoformat()} - BO load report: \n"
-                )
+                # LOG.log(
+                #     VERBOSE_DEBUG, f"{datetime.now().isoformat()} - BO load report: \n"
+                # )
                 f.write("\n")
                 pad = LeftPadder.pad
                 f.write(" " * 23)
@@ -739,7 +744,7 @@ class BOBase(BOBaseBase):
                     f.write(pad("=+"))
                 f.write("\n")
                 items = [i for i in list(subs.values())[0].keys()]
-                LOG.log(VERBOSE_DEBUG, f"items: {items}")
+                # LOG.log(VERBOSE_DEBUG, f"items: {items}")
                 for item in items:
                     l = 0
                     while True:
