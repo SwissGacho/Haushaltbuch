@@ -50,4 +50,4 @@ class Test_100_BOData(unittest.TestCase):
 
     def test_106_str_representation(self):
         data = BOData(MockBOClass)
-        self.assertEqual(str(data), "BOData(MockBOClass)")
+        self.assertEqual(str(data), "BOData(MockBOClass(<no id>))")

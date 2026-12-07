@@ -110,7 +110,6 @@ class BOBase(BOBaseBase):
             data_object = BOData(self.__class__, bo_id)
         self.set_data_object(data_object)
         self._init_attrs(attributes)
-        # self.__class__._loaded_instances.add(self)
         BOBase.subscriptions_report()
         # Construction does not change persisted state; store() emits change notifications.
 
