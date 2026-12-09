@@ -24,7 +24,7 @@ class WeakIdSet:
             obj = ref()
             if obj is not None:
                 yield obj
-            else:
+            elif self._data.get(key) is ref:
                 # Remove dead reference
                 del self._data[key]
 
