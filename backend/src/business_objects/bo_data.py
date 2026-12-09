@@ -20,7 +20,7 @@ class BOData:
         """Initialize the BOData object with the given BO class. If an ID is provided, it is set for any attribute named 'id'."""
         self._object = object
         self.wrappers = WeakIdSet()
-        self._instance_subscribers: dict[int, BOCallback] = {}
+        self._instance_subscribers: dict[int, dict[str, BOCallback | BOBaseBase]] = {}
         self._instance_subscriber_id = itertools.count(1)
         self._data: dict[str, Any] = {}
         self._db_data: dict[str, Any] = {}

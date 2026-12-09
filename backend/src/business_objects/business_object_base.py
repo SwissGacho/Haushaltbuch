@@ -248,6 +248,8 @@ class BOBase(BOBaseBase):
 
     def set_data_object(self, data_object: BOData):
         """Set the data object for this instance. Used when loading from the database."""
+        if self.data_object_set:
+            raise DataError("Data object is already set for this instance")
         self._data = data_object
         data_object.wrappers.add(self)
         if self.id is not None:
@@ -523,7 +525,10 @@ class BOBase(BOBaseBase):
             VERBOSE_DEBUG,
             f" -  with id {subscriber_id} to instance {str(self)} with id {self.id}",
         )
-        self._data._instance_subscribers[subscriber_id] = callback
+        self._data._instance_subscribers[subscriber_id] = {
+            "wrapper": self,
+            "callback": callback,
+        }
         BOBase.subscriptions_report()
         return subscriber_id
 
@@ -531,9 +536,12 @@ class BOBase(BOBaseBase):
         """Unregister a callback from the instance subscriber list by id."""
         if not isinstance(self._data, BOData):
             raise RuntimeError("Instance has no associated BOData object")
-        if callback_id not in self._data._instance_subscribers:
+        if (
+            callback_id not in self._data._instance_subscribers
+            or self._data._instance_subscribers[callback_id].get("wrapper") is not self
+        ):
             LOG.warning(
-                f"BOBase.unsubscribe_from_instance_by_id: no subscribers with id {callback_id}"
+                f"BOBase.unsubscribe_from_instance_by_id: no subscribers with id {callback_id} for this instance"
             )
             return
         LOG.log(
@@ -547,7 +555,11 @@ class BOBase(BOBaseBase):
     def instance_subscriber_ids(self) -> list[int]:
         if not isinstance(self._data, BOData):
             raise RuntimeError("Instance has no associated BOData object")
-        return list(self._data._instance_subscribers.keys())
+        return [
+            subscriber_id
+            for subscriber_id, subscriber_info in self._data._instance_subscribers.items()
+            if subscriber_info.get("wrapper") is self
+        ]
 
     async def business_values_as_dict(
         self, session: Optional[SessionBase] = None
@@ -594,12 +606,17 @@ class BOBase(BOBaseBase):
 
     def notify_instance_subscribers(self, old_values: dict[str, Any]):
         """Notify all subscribers of this instance about a change."""
-        # LOG.debug(f"Notifying {len(self._instance_subscribers)} subscribers for {self}")
         if not isinstance(self._data, BOData):
             raise RuntimeError("Instance has no associated BOData object")
-        self.__class__.notify_bo_subscribers(
-            self._data._instance_subscribers, self, old_values
+        LOG.debug(
+            f"Notifying {len(self._data._instance_subscribers)} subscribers for {self}"
         )
+        if not isinstance(self._data, BOData):
+            raise RuntimeError("Instance has no associated BOData object")
+        callbacks = {}
+        for k, v in self._data._instance_subscribers.items():
+            callbacks[k] = v.get("callback")
+        self.__class__.notify_bo_subscribers(callbacks, self, old_values)
 
     @classmethod
     def notify_change_subscribers(
@@ -724,7 +741,10 @@ class BOBase(BOBaseBase):
                     + (" <" + f"{id(data_obj)}"[-4:] + ">" if py_id else "")  # type: ignore[reportCallIssue]
                 )
                 subs[bo_name]["instance subscribers"] += subs_repr(
-                    data_obj._instance_subscribers,
+                    {
+                        k: v.get("callback")
+                        for k, v in data_obj._instance_subscribers.items()
+                    },
                     bo_id=data_obj._data.get("id", "<no id>"),
                 )
         # LOG.debug(f"{subs=}")
