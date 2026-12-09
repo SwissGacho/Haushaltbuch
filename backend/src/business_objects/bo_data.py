@@ -53,7 +53,7 @@ class BOData:
         return iter(self._data)
 
     def __str__(self):
-        return f"BOData({self._object.__name__}({self._data.get('id','<no id>')}))"
+        return f"BOData({self._object.__name__}({self._data['id'] if self._data.get('id') is not None else '<no id>'}))"
 
     def get_data(self, bo_descriptor) -> Any:
         """Get the value of the attribute described by 'bo_descriptor'"""
