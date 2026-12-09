@@ -179,7 +179,7 @@ class BOBase(BOBaseBase):
         )
 
     def __eq__(self, value: object) -> bool:
-        return isinstance(value, self.__class__) and self._data is value._data
+        return type(value) is type(self) and self._data is value._data
 
     def __hash__(self) -> int:
         return hash(self._data)
