@@ -330,7 +330,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         callback = AsyncMock()
         subscriber_id = bo_instance.subscribe_to_instance(callback)
         self.assertEqual(
-            bo_instance._data._instance_subscribers[subscriber_id],
+            bo_instance._data._instance_subscribers[subscriber_id]["callback"],
             callback,
         )
 
@@ -479,8 +479,8 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         second = MockBO2(bo_id=300001)
         self.assertIs(second._data, first._data)
 
-        first_callback = AsyncMock()
-        second_callback = AsyncMock()
+        first_callback = AsyncMock(name="first_callback")
+        second_callback = AsyncMock(name="second_callback")
         first.subscribe_to_instance(first_callback)
         second.subscribe_to_instance(second_callback)
 
@@ -490,7 +490,12 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             mock_updated_values = {"id": (None, 300001)}
             first.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_any_call(
-                second._data._instance_subscribers, second, mock_updated_values
+                {
+                    k: v.get("callback")
+                    for k, v in second._data._instance_subscribers.items()
+                },
+                second,
+                mock_updated_values,
             )
 
     def test_126_register_instance_conflicting_data_raises(self):
