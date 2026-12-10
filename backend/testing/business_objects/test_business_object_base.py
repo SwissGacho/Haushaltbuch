@@ -396,7 +396,14 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             mock_updated_values = {"id": (None, 1)}
             bo_instance.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_called_once_with(
-                bo_instance._data._instance_subscribers,
+                {
+                    k: v["callback"]
+                    for k, v in (
+                        bo_instance._data._instance_subscribers.items()
+                        if bo_instance._data
+                        else []
+                    )
+                },
                 bo_instance,
                 mock_updated_values,
             )
@@ -491,8 +498,12 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             first.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_any_call(
                 {
-                    k: v.get("callback")
-                    for k, v in second._data._instance_subscribers.items()
+                    k: v["callback"]
+                    for k, v in (
+                        second._data._instance_subscribers.items()
+                        if second._data
+                        else []
+                    )
                 },
                 second,
                 mock_updated_values,
