@@ -526,7 +526,7 @@ class BOBase(BOBaseBase):
             f" -  with id {subscriber_id} to instance {str(self)} with id {self.id}",
         )
         self._data._instance_subscribers[subscriber_id] = {
-            "wrapper": self,
+            "wrapper": weakref.ref(self),
             "callback": callback,
         }
         BOBase.subscriptions_report()
@@ -538,7 +538,7 @@ class BOBase(BOBaseBase):
             raise RuntimeError("Instance has no associated BOData object")
         if (
             callback_id not in self._data._instance_subscribers
-            or self._data._instance_subscribers[callback_id].get("wrapper") is not self
+            or self._data._instance_subscribers[callback_id]["wrapper"]() is not self
         ):
             LOG.warning(
                 f"BOBase.unsubscribe_from_instance_by_id: no subscribers with id {callback_id} for this instance"
@@ -558,7 +558,7 @@ class BOBase(BOBaseBase):
         return [
             subscriber_id
             for subscriber_id, subscriber_info in self._data._instance_subscribers.items()
-            if subscriber_info.get("wrapper") is self
+            if subscriber_info["wrapper"]() is self
         ]
 
     async def business_values_as_dict(
@@ -615,7 +615,7 @@ class BOBase(BOBaseBase):
             raise RuntimeError("Instance has no associated BOData object")
         callbacks = {}
         for k, v in self._data._instance_subscribers.items():
-            callbacks[k] = v.get("callback")
+            callbacks[k] = v["callback"]
         self.__class__.notify_bo_subscribers(callbacks, self, old_values)
 
     @classmethod
@@ -742,7 +742,7 @@ class BOBase(BOBaseBase):
                 )
                 subs[bo_name]["instance subscribers"] += subs_repr(
                     {
-                        k: v.get("callback")
+                        k: v["callback"]
                         for k, v in data_obj._instance_subscribers.items()
                     },
                     bo_id=data_obj._data.get("id", "<no id>"),

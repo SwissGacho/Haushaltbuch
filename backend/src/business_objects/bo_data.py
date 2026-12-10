@@ -1,7 +1,8 @@
 """Data objects containing the data of a business object (BO). Unique per business-object id (bo_id)."""
 
 import itertools
-from typing import Any, Type, TypeVar
+from typing import Any, Type, TypedDict, TypeVar
+import weakref
 
 from core.app_logging import getLogger, log_exit, VERBOSE_DEBUG
 
@@ -13,6 +14,13 @@ from business_objects.bo_descriptors import BOBaseBase, BOCallback, _PersistentA
 T = TypeVar("T")
 
 
+class InstanceSubscriber(TypedDict):
+    """Subscription entry: the weakly referenced wrapper object and its callbacks"""
+
+    wrapper: weakref.ref[BOBaseBase]
+    callback: BOCallback
+
+
 class BOData:
     """Data object containing the data of a business object (BO). Unique per BO instance"""
 
@@ -20,7 +28,7 @@ class BOData:
         """Initialize the BOData object with the given BO class. If an ID is provided, it is set for any attribute named 'id'."""
         self._object = object
         self.wrappers = WeakIdSet()
-        self._instance_subscribers: dict[int, dict[str, BOCallback | BOBaseBase]] = {}
+        self._instance_subscribers: dict[int, InstanceSubscriber] = {}
         self._instance_subscriber_id = itertools.count(1)
         self._data: dict[str, Any] = {}
         self._db_data: dict[str, Any] = {}
