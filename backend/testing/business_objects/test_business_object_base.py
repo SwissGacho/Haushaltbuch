@@ -205,9 +205,29 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
     def test_101_assign_id(self):
         bo_instance = MockBO1()
         bo_instance._assign_id(1)
-        self.assertIn(bo_instance, MockBO1._loaded_instances)
         self.assertEqual(bo_instance.id, 1)
-        self.assertIn(1, [instance.id for instance in MockBO1._loaded_instances])
+        self.assertIn(1, MockBO1._data_objects)
+        self.assertIs(bo_instance._data, MockBO1._data_objects[1])
+        self.assertIn(bo_instance, MockBO1._data_objects[1].wrappers)
+
+    def test_101_equality_for_shared_id(self):
+        bo_instance_1 = MockBO1()
+        bo_instance_1_clone = bo_instance_1
+        bo_instance_1._assign_id(123)
+        bo_instance_2 = MockBO1(bo_id=123)
+        bo_instance_3 = MockBO1(bo_id=999)
+
+        self.assertIs(bo_instance_1, bo_instance_1_clone)
+        self.assertEqual(bo_instance_1, bo_instance_1_clone)
+
+        self.assertIsNot(bo_instance_1, bo_instance_2)
+        self.assertEqual(bo_instance_1, bo_instance_2)
+        self.assertEqual(hash(bo_instance_1), hash(bo_instance_2))
+
+        self.assertNotEqual(bo_instance_1, bo_instance_3)
+        self.assertNotEqual(bo_instance_2, bo_instance_3)
+        self.assertNotEqual(hash(bo_instance_1), hash(bo_instance_3))
+        self.assertNotEqual(hash(bo_instance_2), hash(bo_instance_3))
 
     def test_102_add_attribute(self):
         class MockBO102(BOBase):
@@ -310,7 +330,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         callback = AsyncMock()
         subscriber_id = bo_instance.subscribe_to_instance(callback)
         self.assertEqual(
-            bo_instance._instance_subscribers[subscriber_id],
+            bo_instance._data._instance_subscribers[subscriber_id]["callback"],
             callback,
         )
 
@@ -320,7 +340,7 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         callback = AsyncMock()
         subscriber_id = bo_instance.subscribe_to_instance(callback)
         bo_instance.unsubscribe_from_instance(subscriber_id)
-        self.assertNotIn(subscriber_id, bo_instance._instance_subscribers)
+        self.assertNotIn(subscriber_id, bo_instance._data._instance_subscribers)
         second_unsubscribe = bo_instance.unsubscribe_from_instance(subscriber_id)
         self.assertIsNone(second_unsubscribe)
 
@@ -376,7 +396,16 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             mock_updated_values = {"id": (None, 1)}
             bo_instance.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_called_once_with(
-                bo_instance._instance_subscribers, bo_instance, mock_updated_values
+                {
+                    k: v["callback"]
+                    for k, v in (
+                        bo_instance._data._instance_subscribers.items()
+                        if bo_instance._data
+                        else []
+                    )
+                },
+                bo_instance,
+                mock_updated_values,
             )
 
     def test_121_notify_change_subscribers(self):
@@ -457,8 +486,8 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
         second = MockBO2(bo_id=300001)
         self.assertIs(second._data, first._data)
 
-        first_callback = AsyncMock()
-        second_callback = AsyncMock()
+        first_callback = AsyncMock(name="first_callback")
+        second_callback = AsyncMock(name="second_callback")
         first.subscribe_to_instance(first_callback)
         second.subscribe_to_instance(second_callback)
 
@@ -468,7 +497,16 @@ class Test_100_BOBase_classmethods(unittest.IsolatedAsyncioTestCase):
             mock_updated_values = {"id": (None, 300001)}
             first.notify_instance_subscribers(mock_updated_values)
             MockBOBaseNotify.assert_any_call(
-                second._instance_subscribers, second, mock_updated_values
+                {
+                    k: v["callback"]
+                    for k, v in (
+                        second._data._instance_subscribers.items()
+                        if second._data
+                        else []
+                    )
+                },
+                second,
+                mock_updated_values,
             )
 
     def test_126_register_instance_conflicting_data_raises(self):
